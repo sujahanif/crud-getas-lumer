@@ -19,37 +19,61 @@
 
         <nav class="flex-1 overflow-y-auto py-4">
             <ul class="space-y-1">
+                
                 <li>
                     <a href="{{ route('admin.dashboard') }}" 
                        class="flex items-center px-6 py-3 transition border-l-4 
                        {{ request()->routeIs('admin.dashboard') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
-                        <i class="fa-solid fa-gauge w-6"></i> <span class="font-semibold">Dashboard</span>
+                        <i class="fa-solid fa-gauge w-6"></i> <span class="font-semibold ml-2">Dashboard</span>
                     </a>
                 </li>
-
-                <li>
                     <a href="{{ route('admin.orders') }}" 
-                       class="flex items-center px-6 py-3 transition border-l-4 
+                       class="flex items-center px-6 py-3 transition border-l-4 justify-between 
                        {{ request()->routeIs('admin.orders*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
-                        <i class="fa-solid fa-receipt w-6"></i> <span>Data Pesanan</span>
+                        
+                        <div class="flex items-center">
+                            <i class="fa-solid fa-receipt w-6"></i> 
+                            <span class="ml-2">Data Pesanan</span>
+                        </div>
+
+                        @if(isset($pendingOrders) && $pendingOrders > 0)
+                            <span class="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm animate-pulse">
+                                {{ $pendingOrders }}
+                            </span>
+                        @endif
+
                     </a>
                 </li>
 
-                <li>
-                    <a href="{{ route('admin.categories.index') }}" 
-                       class="flex items-center px-6 py-3 transition border-l-4 
-                       {{ request()->routeIs('admin.categories*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
-                        <i class="fa-solid fa-tags w-6"></i> <span>Kategori Menu</span>
-                    </a>
-                </li>
+                @if(Auth::user()->role == 'admin')
+                    
+                    <div class="px-6 py-2 text-xs font-bold text-emerald-400 uppercase mt-4 mb-1">Manajemen Toko</div>
 
-                <li>
-                    <a href="{{ route('admin.expenses.index') }}" 
-                       class="flex items-center px-6 py-3 transition border-l-4 
-                       {{ request()->routeIs('admin.expenses*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
-                        <i class="fa-solid fa-money-bill-wave w-6"></i> <span>Pengeluaran</span>
-                    </a>
-                </li>
+                    <li>
+                        <a href="{{ route('admin.categories.index') }}" 
+                           class="flex items-center px-6 py-3 transition border-l-4 
+                           {{ request()->routeIs('admin.categories*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
+                            <i class="fa-solid fa-tags w-6"></i> <span class="ml-2">Kategori Menu</span>
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{{ route('admin.expenses.index') }}" 
+                           class="flex items-center px-6 py-3 transition border-l-4 
+                           {{ request()->routeIs('admin.expenses*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
+                            <i class="fa-solid fa-money-bill-wave w-6"></i> <span class="ml-2">Pengeluaran</span>
+                        </a>
+                    </li>
+
+                    <li>
+                        <a href="{{ route('admin.users.index') }}" 
+                           class="flex items-center px-6 py-3 transition border-l-4 
+                           {{ request()->routeIs('admin.users*') ? 'bg-emerald-800 border-white' : 'hover:bg-emerald-800 border-transparent hover:border-emerald-500' }}">
+                            <i class="fa-solid fa-users w-6"></i> <span class="ml-2">Kelola User</span>
+                        </a>
+                    </li>
+                @endif
+
             </ul>
         </nav>
 
@@ -60,9 +84,10 @@
                 </div>
                 <div>
                     <p class="text-sm font-semibold">{{ Auth::user()->name }}</p>
-                    <p class="text-xs text-emerald-400">Administrator</p>
+                    <p class="text-xs text-emerald-400 uppercase">{{ Auth::user()->role }}</p>
                 </div>
             </div>
+            
             <div class="grid grid-cols-2 gap-2">
                 <a href="{{ route('home') }}" class="bg-emerald-700 text-center py-2 rounded text-xs hover:bg-emerald-600 transition text-white">
                     <i class="fa-solid fa-eye"></i> Web
@@ -84,6 +109,10 @@
         @if(session('success'))
             const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 3000, timerProgressBar: true });
             Toast.fire({ icon: 'success', title: '{{ session('success') }}' });
+        @endif
+        
+        @if(session('error'))
+             Swal.fire({ icon: 'error', title: 'Akses Ditolak!', text: '{{ session('error') }}' });
         @endif
     </script>
 </body>

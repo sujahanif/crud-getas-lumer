@@ -14,23 +14,32 @@ class AuthController extends Controller
     }
 
     // 2. Proses Login
-    public function login(Request $request)
+   public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
+            'email' => 'required|email',
+            'password' => 'required',
         ]);
 
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
-            return redirect()->route('admin.dashboard')->with('success', 'Selamat datang Admin!');
+            
+            // --- LOGIKA PESAN DINAMIS (BARU) ---
+            // Cek role user saat ini
+            $role = Auth::user()->role; 
+            
+            // Ubah text role jadi huruf besar awal (admin -> Admin, cashier -> Kasir)
+            $sapaan = ($role == 'admin') ? 'Admin' : 'Kasir';
+
+            return redirect()->intended(route('admin.dashboard'))
+                             ->with('success', "Selamat datang, $sapaan!");
         }
 
         return back()->withErrors([
             'email' => 'Email atau password salah.',
         ]);
     }
-
+    
     // 3. Proses Logout
     public function logout(Request $request)
     {
