@@ -7,6 +7,13 @@ use Illuminate\Database\Eloquent\Model;
 class Product extends Model
 {
     protected $fillable = [
-    'name', 'description', 'price', 'image', 'is_available'
-];
+        'category_id', // <--- Tambahkan ini
+        'name', 'description', 'price', 'image', 'stock'
+    ];
+
+    // Relasi: Produk milik SATU Kategori
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
 }

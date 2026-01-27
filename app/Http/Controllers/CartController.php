@@ -5,23 +5,40 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Product; // <--- Jangan lupa ini!
 use Illuminate\Http\Request;
+use App\Models\Order;
+use App\Models\OrderItem;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB; // Kita butuh Transaction
 
 class CartController extends Controller
 {
     // 1. Tambah ke Keranjang
-    public function addToCart($id)
+    // Jangan lupa import Request di bagian atas file:
+    // use Illuminate\Http\Request;
+
+    public function addToCart(Request $request, $id)
     {
         $product = Product::findOrFail($id);
         $cart = session()->get('cart', []);
+        
+        // Ambil jumlah dari input, kalau tidak ada default-nya 1
+        $qty = $request->input('quantity', 1);
 
-        // Jika produk sudah ada di keranjang, tambah jumlahnya
+        // Validasi: Jangan biarkan beli melebihi stok
+        // (Opsional, tapi disarankan)
+        $currentQtyInCart = isset($cart[$id]) ? $cart[$id]['quantity'] : 0;
+        if (($currentQtyInCart + $qty) > $product->stock) {
+            return redirect()->back()->with('error', 'Stok tidak mencukupi untuk penambahan jumlah tersebut!');
+        }
+
+        // Jika produk sudah ada di keranjang, tambah jumlahnya sesuai input
         if(isset($cart[$id])) {
-            $cart[$id]['quantity']++;
+            $cart[$id]['quantity'] += $qty; // Ditambah sejumlah qty, bukan ++
         } else {
-            // Jika belum ada, masukkan baru
+            // Jika belum ada, masukkan baru dengan jumlah qty
             $cart[$id] = [
                 "name" => $product->name,
-                "quantity" => 1,
+                "quantity" => $qty,
                 "price" => $product->price,
                 "image" => $product->image
             ];
@@ -50,40 +67,61 @@ class CartController extends Controller
         return redirect()->back()->with('success', 'Produk dihapus dari keranjang');
     }
 
-    // ... fungsi cart dan remove di atasnya ...
+public function checkout()
+{
+    $cart = session('cart');
+    if (!$cart) return redirect()->route('home');
 
-    // 4. Proses Checkout ke WhatsApp
-    public function checkout()
-    {
-        $cart = session('cart');
-
-        // Jika keranjang kosong, kembalikan
-        if (!$cart) {
-            return redirect()->route('home')->with('error', 'Keranjang masih kosong!');
+    // Gunakan DB Transaction agar kalau ada error di tengah jalan, stok tidak terpotong sebagian
+    return DB::transaction(function () use ($cart) {
+        
+        // 1. Cek Stok Dulu (Validasi Akhir)
+        foreach ($cart as $id => $details) {
+            $product = Product::find($id);
+            if ($product->stock < $details['quantity']) {
+                // Batalkan checkout jika stok tiba-tiba habis
+                return redirect()->back()->with('error', "Stok produk {$product->name} tidak mencukupi!");
+            }
         }
 
-        // --- KONFIGURASI ---
-        $nomorAdmin = '6287851417121'; // GANTI DENGAN NOMOR WA KAMU (Pakai kode negara 62, tanpa +)
-        $namaToko = 'Getas Lumer';
-        
-        // --- SUSUN PESAN WA ---
-        $message = "Halo Admin *$namaToko*, saya mau pesan:%0A%0A"; // %0A adalah enter/baris baru
+        // 2. Buat Order Header
         $total = 0;
+        foreach ($cart as $details) { $total += $details['price'] * $details['quantity']; }
+        
+        $order = Order::create([
+            'order_number' => 'INV-' . strtoupper(Str::random(6)),
+            'customer_name' => 'Pelanggan Website',
+            'total_price' => $total,
+            'status' => 'pending'
+        ]);
 
-        foreach ($cart as $details) {
+        // 3. Pesan WA
+        $nomorAdmin = '6287851417121'; 
+        $message = "Halo Admin, Order Baru *{$order->order_number}*:%0A";
+
+        // 4. Loop Item: Simpan ke DB & KURANGI STOK
+        foreach ($cart as $id => $details) {
+            $product = Product::find($id);
+            
+            // --- INI LOGIKA PENGURANGAN STOKNYA ---
+            $product->decrement('stock', $details['quantity']);
+
+            OrderItem::create([
+                'order_id' => $order->id,
+                'product_id' => $id,
+                'product_name' => $product->name,
+                'quantity' => $details['quantity'],
+                'price' => $product->price,
+            ]);
+
             $subtotal = $details['price'] * $details['quantity'];
-            $total += $subtotal;
-
-            // Format: - Nasi Goreng (2x) : Rp 50.000
-            $message .= "- *{$details['name']}* ({$details['quantity']}x) : Rp " . number_format($subtotal, 0, ',', '.') . "%0A";
+            $message .= "- {$product->name} ({$details['quantity']}x)%0A";
         }
 
-        $message .= "%0A*Total Pembayaran: Rp " . number_format($total, 0, ',', '.') . "*";
-        $message .= "%0A%0AMohon diproses ya, terima kasih!";
+        $message .= "%0ATotal: Rp " . number_format($total, 0, ',', '.');
+        session()->forget('cart');
 
-        // --- BERSIHKAN KERANJANG & REDIRECT ---
-        session()->forget('cart'); // Hapus keranjang setelah checkout
-        
         return redirect("https://wa.me/{$nomorAdmin}?text={$message}");
-    }
+    });
+}
 }
